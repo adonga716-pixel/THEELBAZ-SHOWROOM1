@@ -1,0 +1,167 @@
+import React, { useEffect, useState } from 'react';
+import { HashRouter as Router, Route, Routes, Link, useLocation, useParams } from 'react-router-dom';
+import Dashboard from './components/Dashboard.jsx';
+import InvoiceForm from './components/InvoiceForm.jsx';
+import ClientManager from './components/ClientManager.jsx';
+import InvoiceList from './components/InvoiceList.jsx';
+import Settings from './components/Settings.jsx';
+
+const EditInvoiceForm = ({ invoices, setInvoices, clients, settings }) => {
+  const { id } = useParams();
+  const invoiceToEdit = invoices.find(invoice => invoice.id == id);
+
+  if (!invoiceToEdit) {
+    return <div>الفاتورة غير موجودة</div>;
+  }
+
+  return (
+    <InvoiceForm
+      invoices={invoices}
+      setInvoices={setInvoices}
+      clients={clients}
+      settings={settings}
+      editingInvoice={invoiceToEdit}
+    />
+  );
+};
+
+const defaultSettings = {
+  companyName: 'شركتي',
+  logo: '',
+  companyAddress: 'القاهرة، مصر',
+  companyPhone: '+20 100 000 0000',
+  companyEmail: 'info@mycompany.com',
+  companyWebsite: 'www.mycompany.com'
+};
+
+const loadSettingsFromStorage = () => {
+  if (typeof window === 'undefined') {
+    return defaultSettings;
+  }
+
+  const storedSettings = localStorage.getItem('settings');
+
+  if (storedSettings) {
+    try {
+      return { ...defaultSettings, ...JSON.parse(storedSettings) };
+    } catch (error) {
+      console.error('فشل قراءة الإعدادات من التخزين المحلي', error);
+    }
+  }
+
+  return defaultSettings;
+};
+
+const Layout = ({ children, settings }) => {
+  const location = useLocation();
+  const links = [
+    { to: '/', label: 'لوحة التحكم' },
+    { to: '/invoices', label: 'الفواتير' },
+    { to: '/create-invoice', label: 'إنشاء فاتورة' },
+    { to: '/clients', label: 'العملاء' },
+    { to: '/settings', label: 'الإعدادات' }
+  ];
+
+  return (
+    <div className="min-h-screen bg-slate-50">
+      <nav className="bg-white shadow-sm border-b border-slate-200">
+        <div className="container mx-auto px-4">
+          <div className="flex flex-wrap items-center justify-between py-4 gap-4">
+            <div className="flex items-center gap-3">
+              {settings.logo ? (
+                <img src={settings.logo} alt="شعار الشركة" className="w-10 h-10 object-contain rounded-xl" />
+              ) : (
+                <div className="w-10 h-10 flex items-center justify-center rounded-xl bg-blue-600 text-white font-bold">
+                  {settings.companyName[0] || 'ش'}
+                </div>
+              )}
+              <div>
+                <h1 className="text-xl font-bold text-slate-900">{settings.companyName}</h1>
+                <p className="text-xs text-slate-500">نظام إدارة الفواتير</p>
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center gap-3 text-sm">
+              {links.map((link) => (
+                <Link
+                  key={link.to}
+                  to={link.to}
+                  className={`px-3 py-2 rounded-full font-medium transition ${
+                    location.pathname === link.to
+                      ? 'bg-blue-600 text-white shadow-sm'
+                      : 'text-slate-600 hover:bg-blue-50 hover:text-blue-600'
+                  }`}
+                >
+                  {link.label}
+                </Link>
+              ))}
+            </div>
+          </div>
+        </div>
+      </nav>
+      <main className="container mx-auto px-4 py-8">{children}</main>
+    </div>
+  );
+};
+
+function App() {
+  const [invoices, setInvoices] = useState([]);
+  const [clients, setClients] = useState([]);
+  const [settings, setSettings] = useState(() => ({ ...defaultSettings, ...loadSettingsFromStorage() }));
+
+  useEffect(() => {
+    const storedInvoices = localStorage.getItem('invoices');
+    const storedClients = localStorage.getItem('clients');
+
+    if (storedInvoices) setInvoices(JSON.parse(storedInvoices));
+    if (storedClients) setClients(JSON.parse(storedClients));
+  }, []);
+
+  useEffect(() => {
+    localStorage.setItem('invoices', JSON.stringify(invoices));
+  }, [invoices]);
+
+  useEffect(() => {
+    localStorage.setItem('clients', JSON.stringify(clients));
+  }, [clients]);
+
+  useEffect(() => {
+    localStorage.setItem('settings', JSON.stringify(settings));
+  }, [settings]);
+
+  return (
+    <Router>
+      <Layout settings={settings}>
+        <Routes>
+          <Route path="/" element={<Dashboard invoices={invoices} />} />
+          <Route path="/invoices" element={<InvoiceList invoices={invoices} setInvoices={setInvoices} settings={settings} />} />
+          <Route
+            path="/create-invoice"
+            element={
+              <InvoiceForm
+                invoices={invoices}
+                setInvoices={setInvoices}
+                clients={clients}
+                settings={settings}
+              />
+            }
+          />
+          <Route
+            path="/edit-invoice/:id"
+            element={
+              <EditInvoiceForm
+                invoices={invoices}
+                setInvoices={setInvoices}
+                clients={clients}
+                settings={settings}
+              />
+            }
+          />
+          <Route path="/clients" element={<ClientManager clients={clients} setClients={setClients} />} />
+          <Route path="/settings" element={<Settings settings={settings} setSettings={setSettings} />} />
+        </Routes>
+      </Layout>
+    </Router>
+  );
+}
+
+export default App;
